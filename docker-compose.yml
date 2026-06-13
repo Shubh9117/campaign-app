@@ -1,0 +1,144 @@
+version: "3.9"
+
+services:
+  # ── MongoDB ──────────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:6.0
+    container_name: accredflow_mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: accredflow_secret
+      MONGO_INITDB_DATABASE: accredflow
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - accredflow_net
+
+  # ── Redis ─────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: accredflow_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - accredflow_net
+
+  # ── FastAPI Backend ───────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: accredflow_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MONGODB_URL: "mongodb://admin:accredflow_secret@mongodb:27017"
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_CELERY_BROKER: "redis://redis:6379/1"
+      REDIS_CELERY_BACKEND: "redis://redis:6379/2"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - uploads_data:/app/uploads
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - accredflow_net
+
+  # ── Celery Worker ─────────────────────────────────────────────────────────────
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: accredflow_celery
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=4
+    env_file:
+      - .env
+    environment:
+      MONGODB_URL: "mongodb://admin:accredflow_secret@mongodb:27017"
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_CELERY_BROKER: "redis://redis:6379/1"
+      REDIS_CELERY_BACKEND: "redis://redis:6379/2"
+    volumes:
+      - ./backend:/app
+      - uploads_data:/app/uploads
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - accredflow_net
+
+  # ── Celery Beat (Scheduler) ───────────────────────────────────────────────────
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: accredflow_celery_beat
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app beat --loglevel=info
+    env_file:
+      - .env
+    environment:
+      MONGODB_URL: "mongodb://admin:accredflow_secret@mongodb:27017"
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_CELERY_BROKER: "redis://redis:6379/1"
+      REDIS_CELERY_BACKEND: "redis://redis:6379/2"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - accredflow_net
+
+  # ── Flower (Celery Monitor) ───────────────────────────────────────────────────
+  flower:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: accredflow_flower
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app flower --port=5555
+    ports:
+      - "5555:5555"
+    environment:
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+    depends_on:
+      - redis
+    networks:
+      - accredflow_net
+
+  # ── React Frontend ────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: accredflow_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - accredflow_net
+
+volumes:
+  mongodb_data:
+  redis_data:
+  uploads_data:
+
+networks:
+  accredflow_net:
+    driver: bridge

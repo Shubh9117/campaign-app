@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Feedback Request</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 0; }
+    .wrapper { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .header { background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%); padding: 32px 40px; text-align: center; }
+    .header h1 { color: #fff; margin: 0; font-size: 22px; font-weight: 600; }
+    .header p { color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px; }
+    .body { padding: 36px 40px; color: #333; }
+    .body p { font-size: 15px; line-height: 1.7; margin: 0 0 16px; }
+    .cta-wrapper { text-align: center; margin: 32px 0; }
+    .cta-btn { display: inline-block; background: #1565c0; color: #fff; text-decoration: none;
+               padding: 14px 36px; border-radius: 6px; font-size: 16px; font-weight: 600;
+               letter-spacing: 0.3px; }
+    .cta-btn:hover { background: #0d47a1; }
+    .link-note { font-size: 13px; color: #757575; word-break: break-all; margin-top: 16px; }
+    .divider { border: none; border-top: 1px solid #e0e0e0; margin: 28px 0; }
+    .notice { background: #fff8e1; border-left: 4px solid #f9a825; padding: 12px 16px;
+              border-radius: 4px; font-size: 13px; color: #555; margin-bottom: 20px; }
+    .footer { background: #f5f5f5; padding: 20px 40px; text-align: center; font-size: 12px; color: #9e9e9e; }
+    .footer a { color: #1565c0; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>{{ institution_name }}</h1>
+      <p>Accreditation Feedback Portal — AccrediFlow</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ respondent_name }}</strong>,</p>
+      <p>You are invited to complete the following feedback:</p>
+      <p style="font-size:18px; font-weight:600; color:#1565c0; margin-bottom:8px;">{{ campaign_title }}</p>
+      {% if custom_message %}
+      <p>{{ custom_message }}</p>
+      {% endif %}
+      <p>Your feedback is valuable for improving the quality of education and is used for <strong>NBA/NAAC accreditation</strong> documentation.</p>
+      <div class="notice">
+        ⚠️ This is a <strong>one-time link</strong> unique to you. Please do not share it. The link will expire after a set number of days.
+      </div>
+      <div class="cta-wrapper">
+        <a href="{{ feedback_url }}" class="cta-btn">Complete Feedback Now</a>
+      </div>
+      <hr class="divider"/>
+      <p class="link-note">If the button doesn't work, copy and paste this link into your browser:<br/>{{ feedback_url }}</p>
+    </div>
+    <div class="footer">
+      <p>© {{ institution_name }} | Powered by <a href="{{ frontend_url }}">AccrediFlow</a></p>
+      <p>This email was sent as part of the institutional feedback collection process.</p>
+    </div>
+  </div>
+</body>
+</html>

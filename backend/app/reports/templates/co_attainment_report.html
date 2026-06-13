@@ -1,0 +1,355 @@
+{% extends "base_report.html" %}
+
+{% block title %}CO Attainment Report — {{ subject.code }} | {{ academic_year }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+    /* ── CO-specific Styles ───────────────────────────────────────────────── */
+    .co-level-3 { background: #1E8449; color: #fff; }
+    .co-level-2 { background: #27AE60; color: #fff; }
+    .co-level-1 { background: #E74C3C; color: #fff; }
+
+    .attainment-bar-cell {
+        min-width: 120px;
+    }
+
+    .attainment-visual {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .attainment-visual .pct-label {
+        min-width: 42px;
+        font-weight: 700;
+        font-size: 9pt;
+        text-align: right;
+    }
+
+    .co-chart-row td {
+        padding: 4px 8px;
+    }
+
+    .co-bar-container {
+        width: 180px;
+        height: 14px;
+        background: #e0e0e0;
+        border-radius: 3px;
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    .co-bar-fill {
+        height: 100%;
+        border-radius: 3px;
+        display: block;
+    }
+
+    .nba-section {
+        background: #EEF2F7;
+        border: 1px solid #BFC7D5;
+        border-top: 3px solid #1F3864;
+        border-radius: 0 0 4px 4px;
+        padding: 14px 18px;
+        margin-top: 18px;
+        page-break-inside: avoid;
+    }
+
+    .nba-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        font-size: 8pt;
+        font-weight: 700;
+        border-radius: 3px;
+        text-transform: uppercase;
+    }
+
+    .nba-level-3 { background: #1E8449; color: #fff; }
+    .nba-level-2 { background: #2980B9; color: #fff; }
+    .nba-level-1 { background: #E74C3C; color: #fff; }
+
+    .subject-details-table td:first-child {
+        font-weight: 600;
+        color: #2F5496;
+        width: 160px;
+    }
+</style>
+{% endblock %}
+
+{% block toc %}
+<div class="toc avoid-break">
+    <div class="toc-title">Table of Contents</div>
+    <ul class="toc-list">
+        <li><span>1. Subject Details</span><span class="toc-page">1</span></li>
+        <li><span>2. CO Attainment Summary</span><span class="toc-page">1</span></li>
+        <li><span>3. CO Attainment Table</span><span class="toc-page">1–2</span></li>
+        <li><span>4. Attainment Visualization</span><span class="toc-page">2</span></li>
+        <li><span>5. NBA Compliance Section</span><span class="toc-page">2</span></li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── 1. Subject Details ────────────────────────────────────────────────── -->
+<div class="section-heading">1. Subject Details</div>
+<div class="avoid-break">
+    <table class="subject-details-table" style="width:70%;">
+        <tbody>
+            <tr>
+                <td>Subject Code</td>
+                <td><strong>{{ subject.code }}</strong></td>
+                <td>Subject Name</td>
+                <td><strong>{{ subject.name }}</strong></td>
+            </tr>
+            <tr>
+                <td>Semester</td>
+                <td>{{ subject.semester }}</td>
+                <td>Credits</td>
+                <td>{{ subject.credits }}</td>
+            </tr>
+            <tr>
+                <td>Subject Type</td>
+                <td>{{ subject.subject_type | replace("_", " ") | title }}</td>
+                <td>Academic Year</td>
+                <td><strong>{{ academic_year }}</strong></td>
+            </tr>
+            <tr>
+                <td>Assessment Method</td>
+                <td>Indirect (Feedback-Based)</td>
+                <td>Calculated At</td>
+                <td>{{ calculated_at }}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- ── 2. CO Attainment Summary ──────────────────────────────────────────── -->
+<div class="section-heading">2. CO Attainment Summary</div>
+<div class="stats-grid avoid-break">
+    <div class="stat-card">
+        <div class="stat-value">{{ summary.total_cos }}</div>
+        <div class="stat-label">Total COs</div>
+    </div>
+    <div class="stat-card green">
+        <div class="stat-value" style="color:#1E8449;">{{ summary.attained_cos }}</div>
+        <div class="stat-label">Attained</div>
+    </div>
+    <div class="stat-card red">
+        <div class="stat-value" style="color:#C0392B;">{{ summary.not_attained_cos }}</div>
+        <div class="stat-label">Not Attained</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ summary.avg_attainment }}%</div>
+        <div class="stat-label">Avg Attainment</div>
+    </div>
+</div>
+
+<div class="info-box avoid-break">
+    <span class="info-label">Target Attainment:</span>&nbsp;{{ summary.target }}%
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <span class="info-label">Overall Status:</span>&nbsp;
+    {% if summary.avg_attainment >= summary.target %}
+        <span class="badge badge-attained">Compliant</span>
+    {% else %}
+        <span class="badge badge-not-attained">Below Target</span>
+    {% endif %}
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <span class="info-label">Attainment Rate:</span>&nbsp;
+    {{ ((summary.attained_cos / summary.total_cos) * 100) | round(1) if summary.total_cos > 0 else 0 }}%
+    of COs meet target
+</div>
+
+<!-- ── 3. CO Attainment Table ────────────────────────────────────────────── -->
+<div class="section-heading">3. CO Attainment Table</div>
+<table>
+    <thead>
+        <tr>
+            <th style="width:8%">CO Code</th>
+            <th style="width:30%">Description</th>
+            <th style="width:10%" class="center">Bloom's Level</th>
+            <th style="width:10%" class="center">Avg Score<br/><small>(1–5)</small></th>
+            <th style="width:11%" class="center">Attainment<br/>%</th>
+            <th style="width:9%" class="center">Target %</th>
+            <th style="width:9%" class="center">Gap %</th>
+            <th style="width:10%" class="center">Responses</th>
+            <th style="width:13%" class="center">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for co in co_table %}
+        <tr>
+            <td class="font-bold">{{ co.co_code }}</td>
+            <td>{{ co.description }}</td>
+            <td class="text-center text-muted">{{ co.bloom_level }}</td>
+            <td class="text-center">{{ co.avg_score }}</td>
+            <td class="text-center">
+                {% if co.attainment_percentage >= co.target_percentage %}
+                    <strong style="color:#1E8449;">{{ co.attainment_percentage }}%</strong>
+                {% else %}
+                    <strong style="color:#C0392B;">{{ co.attainment_percentage }}%</strong>
+                {% endif %}
+            </td>
+            <td class="text-center">{{ co.target_percentage }}%</td>
+            <td class="text-center">
+                {% if co.gap > 0 %}
+                    <span style="color:#C0392B;">{{ co.gap }}%</span>
+                {% else %}
+                    <span style="color:#1E8449;">—</span>
+                {% endif %}
+            </td>
+            <td class="text-center">{{ co.response_count }}</td>
+            <td class="text-center">
+                {% if co.status == "attained" %}
+                    <span class="badge badge-attained">Attained</span>
+                {% else %}
+                    <span class="badge badge-not-attained">Not Attained</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- ── 4. Attainment Visualization (bar chart as table) ──────────────────── -->
+<div class="section-heading">4. Attainment Visualization</div>
+<div class="avoid-break">
+<table>
+    <thead>
+        <tr>
+            <th style="width:12%">CO Code</th>
+            <th style="width:40%">Attainment vs Target</th>
+            <th style="width:12%" class="center">Attained</th>
+            <th style="width:12%" class="center">Target</th>
+            <th style="width:12%" class="center">NBA Level</th>
+        </tr>
+    </thead>
+    <tbody class="co-chart-row">
+        {% for co in co_table %}
+        <tr>
+            <td class="font-bold nowrap">{{ co.co_code }}</td>
+            <td class="attainment-bar-cell">
+                <div class="attainment-visual">
+                    <span class="pct-label">{{ co.attainment_percentage }}%</span>
+                    <div style="flex:1;">
+                        <!-- Attainment bar -->
+                        <div class="co-bar-container">
+                            <span class="co-bar-fill"
+                                  style="width:{{ [co.attainment_percentage, 100] | min }}%;
+                                         background:{% if co.attainment_percentage >= co.target_percentage %}#27AE60{% else %}#E74C3C{% endif %};">
+                            </span>
+                        </div>
+                        <!-- Target marker line (represented as separate row for PDF compat) -->
+                        <div style="font-size:7.5pt; color:#888; margin-top:1px;">
+                            Target: {{ co.target_percentage }}%
+                        </div>
+                    </div>
+                </div>
+            </td>
+            <td class="text-center font-bold">
+                {% if co.attainment_percentage >= co.target_percentage %}
+                    <span style="color:#1E8449;">{{ co.attainment_percentage }}%</span>
+                {% else %}
+                    <span style="color:#C0392B;">{{ co.attainment_percentage }}%</span>
+                {% endif %}
+            </td>
+            <td class="text-center text-muted">{{ co.target_percentage }}%</td>
+            <td class="text-center">
+                {% set level = co.attainment_percentage / co.target_percentage if co.target_percentage > 0 else 0 %}
+                {% if level >= 1.2 %}
+                    <span class="nba-badge nba-level-3">Level 3</span>
+                {% elif level >= 1.0 %}
+                    <span class="nba-badge nba-level-2">Level 2</span>
+                {% else %}
+                    <span class="nba-badge nba-level-1">Level 1</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<!-- ── 5. NBA Format Section ─────────────────────────────────────────────── -->
+<div class="section-heading">5. NBA Compliance Section</div>
+<div class="nba-section avoid-break">
+    <div style="font-size:10pt; font-weight:700; color:#1F3864; margin-bottom:8px;">
+        NBA Criterion 3 — Course Outcome Attainment
+    </div>
+    <div class="metadata-grid">
+        <div class="metadata-item">
+            <span class="metadata-label">NBA Criterion:</span>
+            <span class="metadata-value">Criterion 3.1 — CO Attainment</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Assessment Method:</span>
+            <span class="metadata-value">Indirect (Feedback-Based)</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Direct Weight:</span>
+            <span class="metadata-value">80%</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Indirect Weight:</span>
+            <span class="metadata-value">20%</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Overall Status:</span>
+            <span class="metadata-value">
+                {% if summary.avg_attainment >= summary.target %}
+                    <span class="badge badge-attained">Compliant</span>
+                {% else %}
+                    <span class="badge badge-not-attained">Non-Compliant</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">COs Below Target:</span>
+            <span class="metadata-value">{{ summary.not_attained_cos }} / {{ summary.total_cos }}</span>
+        </div>
+    </div>
+
+    <!-- NBA 3-Level Scale Key -->
+    <div class="sub-heading">NBA 3-Level Attainment Scale</div>
+    <table style="width:60%; font-size:9pt;">
+        <thead>
+            <tr>
+                <th class="center">Level</th>
+                <th>Description</th>
+                <th class="center">Threshold</th>
+                <th class="center">Count</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="text-center"><span class="nba-badge nba-level-3">Level 3</span></td>
+                <td>Fully Attained</td>
+                <td class="text-center">≥ {{ (summary.target * 1.2) | round(0) | int }}%</td>
+                <td class="text-center">
+                    {{ co_table | selectattr("attainment_percentage", "ge", summary.target * 1.2) | list | length }}
+                </td>
+            </tr>
+            <tr>
+                <td class="text-center"><span class="nba-badge nba-level-2">Level 2</span></td>
+                <td>Attained</td>
+                <td class="text-center">≥ {{ summary.target }}%</td>
+                <td class="text-center">{{ summary.attained_cos }}</td>
+            </tr>
+            <tr>
+                <td class="text-center"><span class="nba-badge nba-level-1">Level 1</span></td>
+                <td>Not Attained</td>
+                <td class="text-center">&lt; {{ summary.target }}%</td>
+                <td class="text-center">{{ summary.not_attained_cos }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p style="font-size:8.5pt; color:#555; margin-top:10px;">
+        <strong>Note:</strong> This report is based on indirect assessment (student feedback).
+        Final CO attainment must be computed by combining direct assessment (internal/external exams)
+        with this indirect assessment data as per NBA guidelines.
+    </p>
+</div>
+
+{% endblock %}

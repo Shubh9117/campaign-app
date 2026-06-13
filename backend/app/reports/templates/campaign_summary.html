@@ -1,0 +1,321 @@
+{% extends "base_report.html" %}
+
+{% block title %}Campaign Summary — {{ campaign.title }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+    /* ── Campaign Summary Styles ──────────────────────────────────────────── */
+    .campaign-status-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 10px;
+        font-size: 8.5pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .status-active    { background: #D5F5E3; color: #1E8449; }
+    .status-closed    { background: #D6EAF8; color: #1A5276; }
+    .status-draft     { background: #F4F6F7; color: #626567; }
+    .status-paused    { background: #FEF9E7; color: #7D6608; }
+    .status-archived  { background: #FDEDEC; color: #922B21; }
+
+    .response-rate-bar {
+        width: 100%;
+        height: 16px;
+        background: #e0e0e0;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .response-rate-fill {
+        height: 100%;
+        border-radius: 8px;
+        transition: width 0s;
+    }
+
+    .question-row td:first-child {
+        font-weight: 600;
+        color: #2F5496;
+    }
+
+    .rating-visual {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+    }
+
+    .rating-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #e0e0e0;
+    }
+
+    .rating-dot.filled { background: #2F5496; }
+    .rating-dot.half   { background: #7FA3CE; }
+
+    .text-sample {
+        background: #F8F9FA;
+        border-left: 3px solid #4472C4;
+        padding: 6px 10px;
+        margin: 4px 0;
+        font-size: 8.5pt;
+        color: #444;
+        font-style: italic;
+        border-radius: 0 3px 3px 0;
+    }
+
+    .option-bar-row {
+        margin: 2px 0;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 8.5pt;
+    }
+
+    .option-label {
+        min-width: 100px;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .option-bar {
+        flex: 1;
+        height: 10px;
+        background: #e0e0e0;
+        border-radius: 3px;
+        overflow: hidden;
+    }
+
+    .option-bar-fill {
+        height: 100%;
+        background: #4472C4;
+        border-radius: 3px;
+    }
+
+    .option-count {
+        min-width: 30px;
+        text-align: right;
+        color: #555;
+    }
+
+    .section-divider {
+        border: none;
+        border-top: 2px solid #BFC7D5;
+        margin: 14px 0;
+    }
+
+    .score-chip {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 3px;
+        font-size: 10pt;
+        font-weight: 700;
+    }
+
+    .score-high   { background: #D5F5E3; color: #1E8449; }
+    .score-mid    { background: #FEF9E7; color: #7D6608; }
+    .score-low    { background: #FADBD8; color: #C0392B; }
+</style>
+{% endblock %}
+
+{% block toc %}
+<div class="toc avoid-break">
+    <div class="toc-title">Table of Contents</div>
+    <ul class="toc-list">
+        <li><span>1. Campaign Overview</span><span class="toc-page">1</span></li>
+        <li><span>2. Response Statistics</span><span class="toc-page">1</span></li>
+        <li><span>3. Question-by-Question Analysis</span><span class="toc-page">1–3</span></li>
+        {% if text_samples %}
+        <li><span>4. Open-Ended Response Samples</span><span class="toc-page">3–4</span></li>
+        {% endif %}
+    </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── 1. Campaign Overview ───────────────────────────────────────────────── -->
+<div class="section-heading">1. Campaign Overview</div>
+<div class="avoid-break">
+    <div class="metadata-grid">
+        <div class="metadata-item">
+            <span class="metadata-label">Campaign Title:</span>
+            <span class="metadata-value font-bold">{{ campaign.title }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Feedback Type:</span>
+            <span class="metadata-value">{{ campaign.feedback_type }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Academic Year:</span>
+            <span class="metadata-value">{{ campaign.academic_year }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Semester:</span>
+            <span class="metadata-value">{{ campaign.semester if campaign.semester else "—" }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Status:</span>
+            <span class="metadata-value">
+                <span class="campaign-status-badge status-{{ campaign.status }}">
+                    {{ campaign.status | upper }}
+                </span>
+            </span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Created At:</span>
+            <span class="metadata-value">{{ campaign.created_at }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Start Date:</span>
+            <span class="metadata-value">{{ campaign.actual_start }}</span>
+        </div>
+        <div class="metadata-item">
+            <span class="metadata-label">Close Date:</span>
+            <span class="metadata-value">{{ campaign.actual_close }}</span>
+        </div>
+        {% if campaign.description %}
+        <div class="metadata-item" style="grid-column: span 2;">
+            <span class="metadata-label">Description:</span>
+            <span class="metadata-value">{{ campaign.description }}</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ── 2. Response Statistics ────────────────────────────────────────────── -->
+<div class="section-heading">2. Response Statistics</div>
+<div class="avoid-break">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">{{ stats.total_invited | default(0) }}</div>
+            <div class="stat-label">Total Invited</div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-value" style="color:#1E8449;">{{ total_responses }}</div>
+            <div class="stat-label">Total Responses</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ response_rate }}%</div>
+            <div class="stat-label">Response Rate</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="font-size:16pt;">
+                {{ stats.avg_completion_time_seconds | default(0) }}s
+            </div>
+            <div class="stat-label">Avg. Completion</div>
+        </div>
+    </div>
+
+    <!-- Response Rate Bar -->
+    <div style="margin-bottom:14px;">
+        <div style="font-size:9pt; color:#555; margin-bottom:4px;">
+            Response Rate: <strong>{{ response_rate }}%</strong>
+            ({{ total_responses }} of {{ stats.total_invited | default(0) }} invited)
+        </div>
+        <div class="response-rate-bar">
+            <div class="response-rate-fill"
+                 style="width:{{ [response_rate, 100] | min }}%;
+                        background:{% if response_rate >= 70 %}#27AE60{% elif response_rate >= 50 %}#F39C12{% else %}#E74C3C{% endif %};">
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:7.5pt; color:#888; margin-top:2px;">
+            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
+    </div>
+</div>
+
+<!-- ── 3. Question-by-Question Analysis ─────────────────────────────────── -->
+<div class="section-heading">3. Question-by-Question Analysis</div>
+
+{% if question_analytics %}
+    {% set current_section = "" %}
+    {% for q in question_analytics %}
+        {% if q.section_title and q.section_title != current_section %}
+            {% set current_section = q.section_title %}
+            <div class="sub-heading">{{ q.section_title }}</div>
+        {% endif %}
+
+        <div class="avoid-break" style="margin-bottom:10px; border:1px solid #ddd; border-radius:4px; padding:10px 12px; background:#fafafa;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+                <div style="font-size:9.5pt; color:#1a1a2e; flex:1;">
+                    <strong>Q{{ loop.index }}.</strong> {{ q.text }}
+                </div>
+                <div style="font-size:8pt; color:#888; white-space:nowrap; margin-left:12px;">
+                    {{ q.response_count }} response(s) &nbsp;|&nbsp; {{ q.type | replace("_", " ") | title }}
+                </div>
+            </div>
+
+            {% if q.avg_score is defined %}
+                <!-- Rating/Likert type question -->
+                <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
+                    {% set score_pct = (q.avg_score / 5) * 100 %}
+                    <div class="progress-container" style="flex:1; height:12px;">
+                        <div class="progress-bar {% if q.avg_score >= 4 %}green{% elif q.avg_score >= 3 %}{% else %}red{% endif %}"
+                             style="width:{{ score_pct | round(1) }}%;">
+                        </div>
+                    </div>
+                    <div>
+                        <span class="score-chip {% if q.avg_score >= 4 %}score-high{% elif q.avg_score >= 3 %}score-mid{% else %}score-low{% endif %}">
+                            {{ q.avg_score }}/5
+                        </span>
+                    </div>
+                </div>
+                <div style="font-size:8pt; color:#555; margin-top:4px;">
+                    Min: {{ q.min_score }} &nbsp;|&nbsp; Max: {{ q.max_score }} &nbsp;|&nbsp;
+                    Avg: <strong>{{ q.avg_score }}</strong>
+                </div>
+            {% endif %}
+
+            {% if q.option_distribution %}
+                <!-- MCQ / Dropdown -->
+                <div style="margin-top:6px;">
+                    {% set max_count = q.option_distribution.values() | list | max %}
+                    {% for option, count in q.option_distribution.items() %}
+                    <div class="option-bar-row">
+                        <div class="option-label" title="{{ option }}">{{ option }}</div>
+                        <div class="option-bar">
+                            <div class="option-bar-fill"
+                                 style="width:{{ ((count / max_count) * 100) | round(1) if max_count > 0 else 0 }}%;">
+                            </div>
+                        </div>
+                        <div class="option-count">{{ count }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    {% endfor %}
+{% else %}
+    <p class="text-muted">No question analytics available for this campaign.</p>
+{% endif %}
+
+<!-- ── 4. Text Response Samples ──────────────────────────────────────────── -->
+{% if text_samples %}
+<div class="section-heading page-break" style="page-break-before:auto;">4. Open-Ended Response Samples</div>
+<p class="text-muted" style="margin-bottom:10px;">
+    The following are sample responses from open-ended questions (max 5 per question, anonymized).
+</p>
+
+{% for question_id, samples in text_samples.items() %}
+    {% set q_info = question_analytics | selectattr("question_id", "equalto", question_id) | first %}
+    <div class="avoid-break" style="margin-bottom:14px;">
+        {% if q_info is defined %}
+            <div class="sub-heading">{{ q_info.text }}</div>
+        {% else %}
+            <div class="sub-heading">Question ID: {{ question_id }}</div>
+        {% endif %}
+        {% for sample in samples %}
+            <div class="text-sample">{{ sample }}</div>
+        {% endfor %}
+    </div>
+{% endfor %}
+{% endif %}
+
+{% endblock %}

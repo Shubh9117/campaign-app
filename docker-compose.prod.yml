@@ -1,0 +1,133 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: accredflow_mongodb_prod
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASS}
+      MONGO_INITDB_DATABASE: accredflow
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - accredflow_net
+    command: mongod --auth --wiredTigerCacheSizeGB 1
+
+  redis:
+    image: redis:7-alpine
+    container_name: accredflow_redis_prod
+    restart: always
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - accredflow_net
+
+  backend:
+    image: accredflow-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: accredflow_backend_prod
+    restart: always
+    env_file: .env.prod
+    environment:
+      MONGODB_URL: "mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASS}@mongodb:27017"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_CELERY_BROKER: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+      REDIS_CELERY_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/2"
+      APP_ENV: "production"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - accredflow_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  celery_worker:
+    image: accredflow-backend:latest
+    container_name: accredflow_celery_prod
+    restart: always
+    command: celery -A app.workers.celery_app worker --loglevel=warning --concurrency=4 -Q celery,email,reports
+    env_file: .env.prod
+    environment:
+      MONGODB_URL: "mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASS}@mongodb:27017"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      REDIS_CELERY_BROKER: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+      REDIS_CELERY_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/2"
+      APP_ENV: "production"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - accredflow_net
+
+  celery_beat:
+    image: accredflow-backend:latest
+    container_name: accredflow_celery_beat_prod
+    restart: always
+    command: celery -A app.workers.celery_app beat --loglevel=warning
+    env_file: .env.prod
+    environment:
+      MONGODB_URL: "mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASS}@mongodb:27017"
+      REDIS_CELERY_BROKER: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+    depends_on:
+      - redis
+    networks:
+      - accredflow_net
+
+  frontend:
+    image: accredflow-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: accredflow_frontend_prod
+    restart: always
+    networks:
+      - accredflow_net
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: accredflow_nginx_prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - accredflow_net
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  redis_data:
+  uploads_data:
+  nginx_logs:
+
+networks:
+  accredflow_net:
+    driver: bridge

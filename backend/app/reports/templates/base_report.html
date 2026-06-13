@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}AccrediFlow Report{% endblock %}</title>
+    <style>
+        /* ── Reset & Base ─────────────────────────────────────────────────── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+            font-size: 10pt;
+            color: #1a1a2e;
+            background: #ffffff;
+            line-height: 1.5;
+        }
+
+        /* ── Page Setup (WeasyPrint) ──────────────────────────────────────── */
+        @page {
+            size: A4;
+            margin: 18mm 15mm 22mm 15mm;
+
+            @top-center {
+                content: string(page-header);
+                font-size: 8pt;
+                color: #555;
+                border-bottom: 1px solid #ddd;
+                padding-bottom: 4px;
+            }
+
+            @bottom-left {
+                content: "AccrediFlow — Accreditation Management System";
+                font-size: 7.5pt;
+                color: #888;
+            }
+
+            @bottom-right {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 7.5pt;
+                color: #888;
+            }
+        }
+
+        @page :first {
+            @top-center { content: ""; }
+        }
+
+        /* ── Colours ─────────────────────────────────────────────────────── */
+        :root {
+            --navy:        #1F3864;
+            --navy-mid:    #2F5496;
+            --navy-light:  #4472C4;
+            --accent:      #2E86AB;
+            --white:       #FFFFFF;
+            --light-bg:    #EEF2F7;
+            --border:      #BFC7D5;
+            --text-dark:   #1a1a2e;
+            --text-muted:  #555566;
+            --green:       #1E8449;
+            --green-bg:    #D5F5E3;
+            --red:         #C0392B;
+            --red-bg:      #FADBD8;
+            --yellow-bg:   #FEF9E7;
+            --yellow-text: #7D6608;
+        }
+
+        /* ── Institution Header ───────────────────────────────────────────── */
+        .institution-header {
+            background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+            color: var(--white);
+            padding: 18px 24px;
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 0;
+            string-set: page-header content(text);
+        }
+
+        .institution-logo {
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            background: var(--white);
+            border-radius: 4px;
+            padding: 4px;
+            flex-shrink: 0;
+        }
+
+        .institution-logo-placeholder {
+            width: 64px;
+            height: 64px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .institution-info {
+            flex: 1;
+        }
+
+        .institution-name {
+            font-size: 16pt;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            line-height: 1.2;
+            margin-bottom: 3px;
+        }
+
+        .institution-address {
+            font-size: 8.5pt;
+            opacity: 0.85;
+            line-height: 1.4;
+        }
+
+        .institution-accreditation {
+            font-size: 8pt;
+            opacity: 0.75;
+            margin-top: 4px;
+        }
+
+        /* ── Report Title Bar ─────────────────────────────────────────────── */
+        .report-title-bar {
+            background: var(--accent);
+            color: var(--white);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .report-title {
+            font-size: 14pt;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        .report-meta {
+            font-size: 9pt;
+            opacity: 0.9;
+            text-align: right;
+            line-height: 1.5;
+        }
+
+        /* ── Table of Contents ────────────────────────────────────────────── */
+        .toc {
+            background: var(--light-bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            page-break-inside: avoid;
+        }
+
+        .toc-title {
+            font-size: 11pt;
+            font-weight: 700;
+            color: var(--navy);
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid var(--navy-light);
+        }
+
+        .toc-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .toc-list li {
+            padding: 3px 0;
+            font-size: 9.5pt;
+            color: var(--text-dark);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .toc-list li::after {
+            content: "...";
+            flex: 1;
+            overflow: hidden;
+            margin: 0 6px;
+            color: var(--text-muted);
+        }
+
+        .toc-list .toc-page {
+            color: var(--navy-mid);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        /* ── Section Headings ─────────────────────────────────────────────── */
+        .section-heading {
+            font-size: 12pt;
+            font-weight: 700;
+            color: var(--navy);
+            border-left: 4px solid var(--accent);
+            padding: 6px 10px;
+            margin: 18px 0 10px 0;
+            background: var(--light-bg);
+        }
+
+        .sub-heading {
+            font-size: 10.5pt;
+            font-weight: 600;
+            color: var(--navy-mid);
+            margin: 12px 0 6px 0;
+        }
+
+        /* ── Tables ───────────────────────────────────────────────────────── */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+            font-size: 9pt;
+        }
+
+        table th {
+            background: var(--navy);
+            color: var(--white);
+            font-weight: 600;
+            padding: 8px 10px;
+            text-align: left;
+            border: 1px solid var(--navy-mid);
+        }
+
+        table th.center {
+            text-align: center;
+        }
+
+        table td {
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        table tr:nth-child(even) td {
+            background: var(--light-bg);
+        }
+
+        table tr:hover td {
+            background: #dde4ef;
+        }
+
+        /* ── Status Badges ────────────────────────────────────────────────── */
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 8pt;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .badge-attained, .badge-pass, .badge-compliant {
+            background: var(--green-bg);
+            color: var(--green);
+        }
+
+        .badge-not-attained, .badge-fail, .badge-non-compliant {
+            background: var(--red-bg);
+            color: var(--red);
+        }
+
+        .badge-warning, .badge-partial {
+            background: var(--yellow-bg);
+            color: var(--yellow-text);
+        }
+
+        /* ── Stat Cards (dashboard-style summary boxes) ───────────────────── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat-card {
+            background: var(--light-bg);
+            border: 1px solid var(--border);
+            border-top: 3px solid var(--navy-light);
+            border-radius: 4px;
+            padding: 12px 14px;
+            text-align: center;
+        }
+
+        .stat-card.green { border-top-color: var(--green); }
+        .stat-card.red   { border-top-color: var(--red); }
+
+        .stat-value {
+            font-size: 22pt;
+            font-weight: 700;
+            color: var(--navy);
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 8pt;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* ── Info Box ─────────────────────────────────────────────────────── */
+        .info-box {
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--navy-light);
+            border-radius: 0 4px 4px 0;
+            padding: 10px 14px;
+            background: var(--light-bg);
+            margin-bottom: 14px;
+            font-size: 9.5pt;
+        }
+
+        .info-box .info-label {
+            font-weight: 600;
+            color: var(--navy);
+            display: inline;
+        }
+
+        /* ── Progress Bar ─────────────────────────────────────────────────── */
+        .progress-container {
+            width: 100%;
+            background: #ddd;
+            border-radius: 3px;
+            height: 10px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 3px;
+            background: var(--navy-light);
+        }
+
+        .progress-bar.green { background: var(--green); }
+        .progress-bar.red   { background: var(--red); }
+
+        /* ── Metadata Grid ────────────────────────────────────────────────── */
+        .metadata-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 18px;
+            margin-bottom: 16px;
+        }
+
+        .metadata-item {
+            display: flex;
+            gap: 6px;
+            font-size: 9.5pt;
+        }
+
+        .metadata-label {
+            font-weight: 600;
+            color: var(--text-muted);
+            min-width: 120px;
+            flex-shrink: 0;
+        }
+
+        .metadata-value {
+            color: var(--text-dark);
+        }
+
+        /* ── Footer ───────────────────────────────────────────────────────── */
+        .report-footer {
+            margin-top: 24px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            font-size: 8pt;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* ── Print/PDF Utilities ──────────────────────────────────────────── */
+        .page-break {
+            page-break-after: always;
+        }
+
+        .avoid-break {
+            page-break-inside: avoid;
+        }
+
+        .text-center { text-align: center; }
+        .text-right  { text-align: right; }
+        .text-muted  { color: var(--text-muted); font-size: 8.5pt; }
+        .font-bold   { font-weight: 700; }
+        .mt-8        { margin-top: 8px; }
+        .mb-8        { margin-bottom: 8px; }
+        .nowrap      { white-space: nowrap; }
+    </style>
+    {% block extra_styles %}{% endblock %}
+</head>
+<body>
+
+    <!-- ── Institution Header ───────────────────────────────────────────── -->
+    {% block header %}
+    <div class="institution-header">
+        {% if institution.logo_url %}
+            <img src="{{ institution.logo_url }}" alt="Logo" class="institution-logo" />
+        {% else %}
+            <div class="institution-logo-placeholder">🎓</div>
+        {% endif %}
+        <div class="institution-info">
+            <div class="institution-name">{{ institution.name }}</div>
+            {% if institution.address %}
+                <div class="institution-address">{{ institution.address }}</div>
+            {% endif %}
+            {% if institution.accreditation %}
+                <div class="institution-accreditation">
+                    {% if institution.accreditation.naac_grade %}
+                        NAAC Grade: {{ institution.accreditation.naac_grade }} &nbsp;|&nbsp;
+                    {% endif %}
+                    {% if institution.accreditation.nba_status %}
+                        NBA Status: {{ institution.accreditation.nba_status }}
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endblock %}
+
+    <!-- ── Report Title Bar ─────────────────────────────────────────────── -->
+    <div class="report-title-bar">
+        <div class="report-title">{{ report_type }}</div>
+        <div class="report-meta">
+            {% if academic_year is defined and academic_year %}
+                Academic Year: <strong>{{ academic_year }}</strong><br/>
+            {% endif %}
+            Generated: {{ generated_at }}
+        </div>
+    </div>
+
+    <!-- ── Table of Contents ────────────────────────────────────────────── -->
+    {% block toc %}{% endblock %}
+
+    <!-- ── Main Content ─────────────────────────────────────────────────── -->
+    {% block content %}{% endblock %}
+
+    <!-- ── Report Footer ────────────────────────────────────────────────── -->
+    {% block footer %}
+    <div class="report-footer">
+        <span>AccrediFlow — Accreditation Feedback & Attainment Management System</span>
+        <span>{{ institution.name }} | {{ generated_at }}</span>
+    </div>
+    {% endblock %}
+
+</body>
+</html>
